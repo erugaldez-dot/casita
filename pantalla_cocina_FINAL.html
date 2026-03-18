@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cocina — Casita del Completo</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#0d1b2a; color:white; font-family:-apple-system,BlinkMacSystemFont,sans-serif; min-height:100vh; }
+  header { background:#1a3a5c; padding:16px 20px; display:flex; align-items:center; justify-content:space-between; }
+  header h1 { font-size:22px; font-weight:800; }
+  #reloj { font-size:28px; font-weight:300; font-variant-numeric:tabular-nums; }
+  #estado { font-size:12px; color:#4ade80; margin-top:3px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; padding:20px; }
+  .orden-card { background:#1a3a5c; border-radius:16px; padding:20px; border-left:6px solid #f59e0b; animation:entrada .4s ease; }
+  .orden-card.nueva { border-color:#ef4444; animation:pulso 1s ease 2; }
+  @keyframes entrada { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulso { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 0 4px rgba(239,68,68,0.4)} }
+  .cliente-nombre { font-size:26px; font-weight:800; color:#fde68a; margin-bottom:4px; }
+  .orden-hora { font-size:13px; color:#94a3b8; margin-bottom:12px; }
+  .orden-item { font-size:18px; font-weight:600; color:#e2e8f0; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.08); }
+  .orden-item:last-child { border-bottom:none; }
+  .items-wrap { margin-bottom:16px; }
+  .btn-listo { width:100%; padding:14px; border:none; border-radius:10px; background:#16a34a;
+               color:white; font-size:16px; font-weight:800; cursor:pointer; transition:background .15s; }
+  .btn-listo:active { background:#166534; }
+  .vacio { text-align:center; color:#475569; padding:80px 20px; font-size:18px; }
+  .vacio span { font-size:48px; display:block; margin-bottom:12px; }
+  #dot { position:fixed; top:16px; right:16px; width:10px; height:10px; border-radius:50%; background:#4ade80; }
+  #dot.err { background:#ef4444; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Cocina</h1>
+    <div id="estado">Conectando...</div>
+  </div>
+  <div id="reloj">--:--</div>
+</header>
+<div id="dot"></div>
+<div class="grid" id="grid">
+  <div class="vacio"><span>✓</span>Sin órdenes pendientes</div>
+</div>
+<script>
+// ─── CONFIGURAR AQUÍ ───────────────────────────────────────────
+const WEBHOOK_COCINA = 'https://erugaldez.app.n8n.cloud/webhook/casita-cocina';
+const WEBHOOK_LISTA  = 'https://erugaldez.app.n8n.cloud/webhook/casita-lista';
+// ──────────────────────────────────────────────────────────────
+
+let vistas = new Set();
+
+setInterval(() => {
+  const n = new Date();
+  document.getElementById('reloj').textContent =
+    n.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}, 1000);
+
+async function cargar() {
+  try {
+    const res  = await fetch(WEBHOOK_COCINA + '?t=' + Date.now());
+    const data = await res.json();
+    document.getElementById('dot').className = '';
+    document.getElementById('estado').textContent =
+      'Actualizado ' + new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+    const grid = document.getElementById('grid');
+    const pendientes = Array.isArray(data) ? data.filter(o => o.Estado === 'pendiente') : [];
+
+    if (!pendientes.length) {
+      grid.innerHTML = '<div class="vacio"><span>✓</span>Sin órdenes pendientes</div>';
+      return;
+    }
+    let html = '';
+    for (const o of pendientes) {
+      const nueva = !vistas.has(o.ID); vistas.add(o.ID);
+      const itemsHtml = o.Orden.split(' + ').map(i => `<div class="orden-item">${i}</div>`).join('');
+      html += `<div class="orden-card ${nueva?'nueva':''}" id="c-${o.ID}">
+        <div class="cliente-nombre">${o.Cliente}</div>
+        <div class="orden-hora">${o.Hora}</div>
+        <div class="items-wrap">${itemsHtml}</div>
+        <button class="btn-listo" onclick="marcar('${o.ID}','${o.Cliente}')">LISTO — Llamar a ${o.Cliente}</button>
+      </div>`;
+    }
+    grid.innerHTML = html;
+  } catch(e) {
+    document.getElementById('dot').className = 'err';
+    document.getElementById('estado').textContent = 'Sin conexión — reintentando...';
+  }
+}
+
+async function marcar(id, cliente) {
+  const card = document.getElementById('c-' + id);
+  if (card) card.style.opacity = '0.3';
+  await fetch(WEBHOOK_LISTA, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ id })
+  });
+  setTimeout(cargar, 600);
+}
+
+cargar();
+setInterval(cargar, 5000);
+</script>
+</body>
+</html>

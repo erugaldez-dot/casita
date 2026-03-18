@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Caja — Casita del Completo</title>
+<style>
+  :root {
+    --verde: #1A5276; --verde-btn: #1E8449; --verde-claro: #D5F5E3;
+    --rojo: #C0392B; --gris: #F2F3F4; --texto: #1a1a1a;
+    --sombra: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: #f0f4f8; min-height: 100vh; }
+  header { background: var(--verde); color: white; padding: 14px 16px;
+           display: flex; align-items: center; justify-content: space-between;
+           position: sticky; top: 0; z-index: 10; box-shadow: var(--sombra); }
+  header h1 { font-size: 18px; font-weight: 700; }
+  .container { padding: 14px; max-width: 480px; margin: 0 auto; }
+  .card { background: white; border-radius: 14px; padding: 16px;
+          margin-bottom: 14px; box-shadow: var(--sombra); }
+  .card-title { font-size: 12px; font-weight: 600; color: #666;
+                text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+  .nombre-input { width: 100%; border: 2px solid #ddd; border-radius: 10px;
+                  padding: 12px 14px; font-size: 18px; font-weight: 600; outline: none; }
+  .nombre-input:focus { border-color: var(--verde); }
+  .cat-label { font-size: 11px; font-weight: 700; color: #999;
+               text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .botones-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-producto { background: var(--gris); border: 2px solid transparent;
+    border-radius: 12px; padding: 12px 10px;
+    display: flex; flex-direction: column; align-items: center;
+    cursor: pointer; position: relative; user-select: none; }
+  .btn-producto .emoji { font-size: 22px; margin-bottom: 4px; }
+  .btn-producto .nombre { font-size: 13px; font-weight: 600; color: var(--texto); }
+  .btn-producto .precio { font-size: 11px; color: #888; margin-top: 2px; }
+  .btn-producto.activo { background: var(--verde-claro); border-color: var(--verde-btn); }
+  .btn-producto .badge { position: absolute; top: -6px; right: -6px;
+    background: var(--verde-btn); color: white; width: 22px; height: 22px;
+    border-radius: 50%; font-size: 12px; font-weight: 700;
+    display: none; align-items: center; justify-content: center; }
+  .btn-producto.activo .badge { display: flex; }
+  .categoria { margin-bottom: 10px; }
+  .item-resumen { display: flex; align-items: center; justify-content: space-between;
+                  padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+  .item-resumen:last-child { border-bottom: none; }
+  .item-controles { display: flex; align-items: center; gap: 8px; }
+  .btn-qty { width: 28px; height: 28px; border-radius: 50%; border: none;
+             font-size: 18px; font-weight: 700; cursor: pointer;
+             display: flex; align-items: center; justify-content: center; }
+  .btn-menos { background: #fee; color: var(--rojo); }
+  .btn-mas   { background: var(--verde-claro); color: var(--verde-btn); }
+  .qty-num   { font-size: 16px; font-weight: 700; min-width: 20px; text-align: center; }
+  .item-total { font-size: 14px; font-weight: 600; color: var(--verde); min-width: 60px; text-align: right; }
+  .total-row { display: flex; justify-content: space-between; align-items: center;
+               padding-top: 10px; margin-top: 4px; border-top: 2px solid #eee; }
+  .total-monto { font-size: 22px; font-weight: 800; color: var(--verde); }
+  .resumen-vacio { color: #bbb; font-size: 14px; text-align: center; padding: 14px 0; font-style: italic; }
+  .btn-enviar { width: 100%; padding: 18px; border: none; border-radius: 14px;
+    background: var(--verde-btn); color: white; font-size: 18px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 4px 16px rgba(30,132,73,0.35); }
+  .btn-enviar:active { transform: scale(0.97); }
+  .btn-enviar:disabled { background: #ccc; box-shadow: none; cursor: not-allowed; }
+  .spinner { display:none;width:20px;height:20px;border:3px solid rgba(255,255,255,0.4);
+             border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;margin:0 auto; }
+  .btn-enviar.cargando .txt { display:none; }
+  .btn-enviar.cargando .spinner { display:block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:#222;color:white;padding:12px 24px;border-radius:40px;font-size:15px;
+    font-weight:600;transition:transform .3s;z-index:100;white-space:nowrap; }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  .toast.ok  { background:var(--verde-btn); }
+  .toast.err { background:var(--rojo); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Casita del Completo</h1>
+  <span id="reloj" style="font-size:13px;opacity:.75"></span>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="card-title">Nombre del cliente</div>
+    <input class="nombre-input" id="nombreCliente" type="text"
+           placeholder="Ej: Juan, María..." autocomplete="off" autocapitalize="words">
+  </div>
+  <div class="card">
+    <div class="card-title">Seleccionar productos</div>
+    <div class="categoria">
+      <div class="cat-label">Completos</div>
+      <div class="botones-grid">
+        <button class="btn-producto" data-prod="Italiano"   data-precio="2500" onclick="toggleProducto(this)"><span class="emoji">🌭</span><span class="nombre">Italiano</span><span class="precio">$2.500</span><span class="badge">1</span></button>
+        <button class="btn-producto" data-prod="Dinamico"   data-precio="2500" onclick="toggleProducto(this)"><span class="emoji">💥</span><span class="nombre">Dinámico</span><span class="precio">$2.500</span><span class="badge">1</span></button>
+        <button class="btn-producto" data-prod="Aleman"     data-precio="2500" onclick="toggleProducto(this)"><span class="emoji">🥨</span><span class="nombre">Alemán</span><span class="precio">$2.500</span><span class="badge">1</span></button>
+        <button class="btn-producto" data-prod="Chileno"    data-precio="2500" onclick="toggleProducto(this)"><span class="emoji">🌶</span><span class="nombre">Chileno</span><span class="precio">$2.500</span><span class="badge">1</span></button>
+        <button class="btn-producto" data-prod="Solo Mayo"  data-precio="2000" onclick="toggleProducto(this)"><span class="emoji">⭐</span><span class="nombre">Solo Mayo</span><span class="precio">$2.000</span><span class="badge">1</span></button>
+      </div>
+    </div>
+    <div class="categoria">
+      <div class="cat-label">Acompañamientos</div>
+      <div class="botones-grid">
+        <button class="btn-producto" data-prod="Papas fritas" data-precio="1500" onclick="toggleProducto(this)"><span class="emoji">🍟</span><span class="nombre">Papas fritas</span><span class="precio">$1.500</span><span class="badge">1</span></button>
+      </div>
+    </div>
+    <div class="categoria">
+      <div class="cat-label">Bebidas y cafetería</div>
+      <div class="botones-grid">
+        <button class="btn-producto" data-prod="Bebida lata" data-precio="1200" onclick="toggleProducto(this)"><span class="emoji">🥤</span><span class="nombre">Bebida lata</span><span class="precio">$1.200</span><span class="badge">1</span></button>
+        <button class="btn-producto" data-prod="Jugo"        data-precio="1500" onclick="toggleProducto(this)"><span class="emoji">🍹</span><span class="nombre">Jugo</span><span class="precio">$1.500</span><span class="badge">1</span></button>
+        <button class="btn-producto" data-prod="Cafe"        data-precio="1500" onclick="toggleProducto(this)"><span class="emoji">☕</span><span class="nombre">Café</span><span class="precio">$1.500</span><span class="badge">1</span></button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Resumen de la orden</div>
+    <div id="resumenItems"><div class="resumen-vacio">Ningún producto seleccionado</div></div>
+    <div class="total-row">
+      <span style="font-size:14px;font-weight:600;color:#666">Total</span>
+      <span class="total-monto" id="totalMonto">$0</span>
+    </div>
+  </div>
+  <button class="btn-enviar" id="btnEnviar" onclick="enviarOrden()">
+    <span class="txt">Enviar orden a cocina</span>
+    <div class="spinner"></div>
+  </button>
+  <div style="height:30px"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+// ─── CONFIGURAR AQUÍ ───────────────────────────────────────────
+// Pega la URL del Webhook de n8n (Flujo 1) después del ?
+const WEBHOOK_ORDEN = 'https://erugaldez.app.n8n.cloud/webhook/casita-orden';
+// ──────────────────────────────────────────────────────────────
+
+const carrito = {};
+setInterval(() => {
+  const n = new Date();
+  document.getElementById('reloj').textContent =
+    n.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+}, 1000);
+
+function fmt(n) { return '$' + Number(n).toLocaleString('es-CL'); }
+
+function toggleProducto(btn) {
+  const prod = btn.dataset.prod;
+  if (carrito[prod]) { delete carrito[prod]; btn.classList.remove('activo'); }
+  else { carrito[prod] = { precio: parseInt(btn.dataset.precio), cant: 1 }; btn.classList.add('activo'); }
+  actualizarBadges(); renderResumen();
+}
+function actualizarBadges() {
+  document.querySelectorAll('.btn-producto').forEach(btn => {
+    if (carrito[btn.dataset.prod]) btn.querySelector('.badge').textContent = carrito[btn.dataset.prod].cant;
+  });
+}
+function cambiarCant(prod, delta) {
+  if (!carrito[prod]) return;
+  carrito[prod].cant = Math.max(1, carrito[prod].cant + delta);
+  actualizarBadges(); renderResumen();
+}
+function renderResumen() {
+  const cont = document.getElementById('resumenItems');
+  const prods = Object.keys(carrito);
+  if (!prods.length) { cont.innerHTML = '<div class="resumen-vacio">Ningún producto seleccionado</div>'; document.getElementById('totalMonto').textContent = '$0'; return; }
+  let html = '', total = 0;
+  for (const prod of prods) {
+    const {precio, cant} = carrito[prod]; const sub = precio * cant; total += sub;
+    html += `<div class="item-resumen"><span style="font-size:14px;font-weight:500">${prod}</span><div class="item-controles"><button class="btn-qty btn-menos" onclick="cambiarCant('${prod}',-1)">−</button><span class="qty-num">${cant}</span><button class="btn-qty btn-mas" onclick="cambiarCant('${prod}',1)">+</button><span class="item-total">${fmt(sub)}</span></div></div>`;
+  }
+  cont.innerHTML = html;
+  document.getElementById('totalMonto').textContent = fmt(total);
+}
+async function enviarOrden() {
+  const cliente = document.getElementById('nombreCliente').value.trim();
+  if (!cliente) { showToast('Escribe el nombre del cliente','err'); return; }
+  const items = Object.entries(carrito).map(([prod,{cant}]) => ({producto:prod, cantidad:cant}));
+  if (!items.length) { showToast('Agrega al menos un producto','err'); return; }
+  const btn = document.getElementById('btnEnviar');
+  btn.classList.add('cargando'); btn.disabled = true;
+  try {
+    const res  = await fetch(WEBHOOK_ORDEN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cliente, items}) });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('✓ Orden enviada — ' + data.hora, 'ok');
+      Object.keys(carrito).forEach(k => delete carrito[k]);
+      document.querySelectorAll('.btn-producto.activo').forEach(b => b.classList.remove('activo'));
+      document.getElementById('nombreCliente').value = '';
+      renderResumen();
+    } else { showToast('Error al enviar','err'); }
+  } catch(e) { showToast('Sin conexión — revisa WiFi','err'); }
+  btn.classList.remove('cargando'); btn.disabled = false;
+}
+function showToast(msg, tipo) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast ' + (tipo||''); t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
